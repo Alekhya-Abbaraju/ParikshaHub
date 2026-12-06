@@ -1,4 +1,3 @@
-
 import prisma from "../config/database";
 import { AdmitCardStatus } from "@prisma/client";
 import { createAdmitCard } from "./admitCard.service";
@@ -12,18 +11,12 @@ export const updateCandidatePhotoAndRegenerateCards = async (
     include: {
       applications: {
         include: {
-          admitCards: {
-            orderBy: { version: "desc" },
-            take: 1,
-          },
+          admitCards: { orderBy: { version: "desc" }, take: 1 },
         },
       },
     },
   });
-
-  if (!candidate) {
-    throw new Error("CANDIDATE_NOT_FOUND");
-  }
+  if (!candidate) throw new Error("CANDIDATE_NOT_FOUND");
 
   const eligibleApplications = candidate.applications.filter(
     (application) =>
@@ -31,7 +24,7 @@ export const updateCandidatePhotoAndRegenerateCards = async (
       application.admitCards[0].status !== AdmitCardStatus.INVALIDATED
   );
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const applicationIds = await prisma.$transaction(async (tx) => {
     await tx.candidate.update({
       where: { id: candidateId },
       data: { photoUrl },
@@ -41,28 +34,18 @@ export const updateCandidatePhotoAndRegenerateCards = async (
       await tx.admitCard.updateMany({
         where: {
           applicationId: application.id,
-          status: {
-            not: AdmitCardStatus.INVALIDATED,
-          },
+          status: { not: AdmitCardStatus.INVALIDATED },
         },
-        data: {
-          status: AdmitCardStatus.INVALIDATED,
-        },
+        data: { status: AdmitCardStatus.INVALIDATED },
       });
     }
-
     return eligibleApplications.map((application) => application.id);
   });
 
   const regeneratedCards = [];
-
-  for (const applicationId of updated) {
-    regeneratedCards.push(await createAdmitCard(applicationId));
+  for (const applicationId of applicationIds) {
+    regeneratedCards.push(await createAdmitCard(applicationId, "URGENT"));
   }
 
-  return {
-    candidateId,
-    photoUrl,
-    regeneratedCards,
-  };
+  return { candidateId, photoUrl, regeneratedCards };
 };

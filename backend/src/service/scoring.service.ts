@@ -280,3 +280,128 @@ export async function getCandidateResultHistory(applicationId: string) {
   };
 }
 
+
+
+/**
+ * Recompute normalization from the complete answer-sheet population for an exam,
+ * persist a new immutable normalization version, and create a new result revision.
+ * Population standard deviation (N denominator) is used consistently per shift
+ * and across the full exam population.
+ */
+export async function recomputeNormalizationAndRescoreExam(
+  examId: string,
+  answerKeyVersionId: string,
+  reason: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const key = await tx.answerKeyVersion.findUniqueOrThrow({
+      where: { id: answerKeyVersionId },
+    });
+    if (key.examId !== examId) {
+      throw new Error("Answer key version does not belong to this exam");
+    }
+
+    const sheets = await tx.answerSheet.findMany({
+      where: { examId },
+      orderBy: { id: "asc" },
+    });
+    if (sheets.length === 0) {
+      throw new Error("Cannot recompute normalization: no answer sheets found");
+    }
+
+    const questions = key.questions as unknown as Question[];
+    const scored = sheets.map((sheet) => ({
+      sheet,
+      raw: calculateRaw(questions, sheet.answers as CandidateAnswer),
+    }));
+
+    const meanOf = (values: number[]) =>
+      values.reduce((sum, value) => sum + value, 0) / values.length;
+    const stdDevOf = (values: number[], mean: number) =>
+      Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
+
+    const allMarks = scored.map((item) => item.raw.rawMarks);
+    const overallMean = meanOf(allMarks);
+    const overallStdDev = stdDevOf(allMarks, overallMean);
+
+    const byShift = new Map<string, number[]>();
+    for (const item of scored) {
+      const values = byShift.get(item.sheet.shiftCode) ?? [];
+      values.push(item.raw.rawMarks);
+      byShift.set(item.sheet.shiftCode, values);
+    }
+
+    const shiftStats = Array.from(byShift.entries()).map(([shiftCode, values]) => {
+      const mean = meanOf(values);
+      return { shiftCode, mean, stdDev: stdDevOf(values, mean) };
+    });
+
+    const latestNormalization = await tx.normalizationVersion.findFirst({
+      where: { examId },
+      orderBy: { version: "desc" },
+    });
+    const normalization = await tx.normalizationVersion.create({
+      data: {
+        examId,
+        version: (latestNormalization?.version ?? 0) + 1,
+        overallMean,
+        overallStdDev,
+        reason: `${reason} (recomputed from ${sheets.length} answer sheets)`,
+        shifts: { create: shiftStats },
+      },
+    });
+
+    const latestRevision = await tx.resultRevision.findFirst({
+      where: { examId },
+      orderBy: { version: "desc" },
+    });
+    const revision = await tx.resultRevision.create({
+      data: {
+        examId,
+        version: (latestRevision?.version ?? 0) + 1,
+        answerKeyVersionId,
+        normalizationVersionId: normalization.id,
+        reason,
+      },
+    });
+
+    const shifts = new Map(shiftStats.map((shift) => [shift.shiftCode, shift]));
+    for (const item of scored) {
+      const shift = shifts.get(item.sheet.shiftCode);
+      if (!shift) throw new Error(`Missing computed normalization for shift ${item.sheet.shiftCode}`);
+
+      const normalizedMarks = shift.stdDev === 0
+        ? overallMean
+        : ((item.raw.rawMarks - shift.mean) / shift.stdDev) * overallStdDev + overallMean;
+
+      await tx.candidateResult.create({
+        data: {
+          answerSheetId: item.sheet.id,
+          resultRevisionId: revision.id,
+          rawMarks: item.raw.rawMarks,
+          normalizedMarks: Number(normalizedMarks.toFixed(2)),
+          correctCount: item.raw.correctCount,
+          wrongCount: item.raw.wrongCount,
+          blankCount: item.raw.blankCount,
+          droppedCount: item.raw.droppedCount,
+          explanation: item.raw.explanation as any,
+        },
+      });
+      await tx.answerSheet.update({
+        where: { id: item.sheet.id },
+        data: { status: "SCORED" },
+      });
+    }
+
+    return {
+      normalizationVersion: normalization,
+      revision,
+      sheetsScored: sheets.length,
+      population: {
+        overallMean,
+        overallStdDev,
+        shifts: shiftStats,
+      },
+    };
+  });
+}

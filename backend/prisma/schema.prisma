@@ -144,6 +144,7 @@ model AdmitCard {
   applicationId String
   rollNumber    String          @unique
   version       Int             @default(1)
+  generationPriority String     @default("BULK")
   status        AdmitCardStatus @default(PENDING)
   fileUrl       String?
   generatedAt   DateTime?
