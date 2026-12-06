@@ -135,7 +135,7 @@ Cache reads, writes, and invalidation were verified locally.
 | Scenario 2 — Large examination allocation | Allocation and recovery verified using a scaled-down dataset. A 500-application local load test completed successfully. |
 | Scenario 3 — Centre cancellation and reallocation | Reallocation, admit-card invalidation/regeneration, and notification event records verified. |
 | Scenario 4 — Admit-card worker recovery | Startup recovery of pending/interrupted records verified. Database status recovery and PDF generation confirmed. PDF download verified through the candidate UI. Full production-scale recovery not tested. |
-| Scenario 5 — Candidate photo update and urgent regeneration | Photo update, replacement version, generated PDF, and updated photo in candidate UI manually verified. This branch adds persisted URGENT priority, separate urgent/bulk routing and queues, priority-preserving recovery, and invalidation-safe completion; runtime verification of the new priority path remains pending. See [scenario3-and-5.md](./scenario3-and-5.md). |\n| Scenario 7 — Interrupted hub batch upload | Backend implementation, automated scenario runner, and frontend UI workflow verified. Resumable uploads, cross-hub duplicate detection, and duplicate finalization tested. |
+| Scenario 5 — Candidate photo update and urgent regeneration | Photo update, replacement version, generated PDF, and updated photo in candidate UI manually verified. The merged implementation persists URGENT/BULK priority, routes jobs to separate queues, consumes the urgent queue first, republishes interrupted jobs with stored priority, and guards invalidated cards during processing. A dedicated runtime test of urgent-vs-bulk ordering remains pending. See [scenario3-and-5.md](./scenario3-and-5.md). |\n| Scenario 7 — Interrupted hub batch upload | Backend implementation, automated scenario runner, and frontend UI workflow verified. Resumable uploads, cross-hub duplicate detection, and duplicate finalization tested. |
 | Scenario 10 — Revised answer key and rescoring | Implemented versioned answer keys, answer-sheet scoring, normalization configurations, result revisions, and candidate result-history API. Automated two-candidate test passed: both sheets rescored after three answer changes and one dropped question. |
 
 ### Scenario 7 — Hub batch upload
@@ -175,7 +175,7 @@ Observed results:
 - Both candidates received revised normalized marks of 48.89.
 - Both original and revised result revisions were preserved.
 
-The test uses supplied normalization statistics. This branch adds `recomputeNormalizationAndRescoreExam`, which calculates population mean and standard deviation overall and per shift from every answer sheet for the exam, persists a new normalization version, and creates a new result revision. Runtime/build verification of this new path is pending. Large-scale load testing, result publication scheduling, and production answer-sheet image storage remain future work.
+The passing two-candidate scenario runner uses supplied normalization statistics. The merged code also adds `recomputeNormalizationAndRescoreExam`, intended to calculate population mean and standard deviation overall and per shift from every answer sheet for the exam, persist a new normalization version, and create a new result revision. The backend TypeScript build passed after Prisma Client regeneration, but this full-population recomputation path has not yet been runtime-verified. Large-scale load testing, result publication scheduling, and production answer-sheet image storage remain future work.
 
 ### Scenario verification scripts
 
@@ -219,7 +219,7 @@ See [load-test-results.md](./load-test-results.md) for the test configuration, v
 
 ## 7. Known Limitations and Future Improvements
 
-- Scenario 10 — revised answer key and rescoring — was verified with two sample candidates using supplied normalization statistics. This branch adds full-population normalization recomputation; its runtime verification and large-scale performance testing remain pending.
+- Scenario 10's two-candidate rescoring runner passed using supplied normalization statistics. The full-population normalization recomputation code is present and the backend build passed, but its runtime behavior and large-scale performance remain unverified.
 - Scenario 10 has been tested with two answer sheets, not a production-scale candidate population. Large-scale rescoring and result publication scheduling need further work.
 - Candidate result-history API is implemented; production authentication and authorization for candidate-specific access require further integration.
 - Scenario 7 uses a caller-supplied batch hash; server-side content hashing and integrity verification are future improvements.

@@ -1,4 +1,3 @@
-@'
 # ParikshaHub Load Test Results
 
 This document records scaled-down local performance tests for examination allocation and candidate result-history lookup.
@@ -118,4 +117,3 @@ Measure the response latency and throughput of the candidate result-history API 
 - Measure database query performance and connection-pool utilization.
 - Monitor CPU, memory, database connections and query latency.
 - Repeat tests in a production-like deployment environment.
-'@ | Set-Content ..\docs\load-test-results.md

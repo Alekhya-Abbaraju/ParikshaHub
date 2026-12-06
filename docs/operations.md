@@ -1,352 +1,161 @@
-\# ParikshaHub — Operations Guide
+# ParikshaHub — Operations Guide
 
+## 1. Local infrastructure
 
+The assessment demonstration runs locally with Docker Compose. The Compose file starts PostgreSQL, RabbitMQ, Redis, the database migration job, API processes, and background workers. The React frontend is started separately.
 
-\## 1. Infrastructure
+| Component | Host port | Container port | Purpose |
+|---|---:|---:|---|
+| PostgreSQL | 5433 | 5432 | Persistent application data |
+| RabbitMQ | 5672 | 5672 | Asynchronous messaging |
+| RabbitMQ Management UI | 15672 | 15672 | Queue and broker inspection |
+| Redis | 6379 | 6379 | Cache |
+| Main API | 5000 | 5000 | REST API and Swagger |
+| Candidate service | 5001 | 5001 | Candidate API process |
+| Payment service | 5002 | 5002 | Payment API process |
+| Examination service | 5003 | 5003 | Examination API process |
+| Frontend dev server | 5173 | — | Candidate portal |
 
+PostgreSQL is published on host port **5433** to avoid conflicts with a locally installed PostgreSQL server. Containers connect to the database using the Compose service name `postgres` and container port `5432`.
 
+## 2. Start the application
 
-The local environment uses Docker Compose to run:
-
-
-
-| Component | Port | Purpose |
-
-|---|---:|---|
-
-| PostgreSQL | 5432 | Persistent application data |
-
-| RabbitMQ | 5672 | Asynchronous messaging |
-
-| RabbitMQ Management UI | 15672 | Queue and broker inspection |
-
-| Redis | 6379 | Cache/infrastructure dependency |
-
-| Backend API | 5000 | REST API and Swagger |
-
-| Frontend | 5173 | Candidate portal |
-
-
-
-\## 2. Starting the Environment
-
-
-
-From the project root:
-
-
+From the repository root:
 
 ```bash
-
-docker compose up -d
-
-```
-
-
-
-Check infrastructure containers:
-
-
-
-```bash
-
+docker compose up -d --build
 docker compose ps
-
 ```
 
+The Compose configuration runs the migration job before starting dependent API and worker containers.
 
-
-Configure `backend/.env` with:
-
-
-
-\- `DATABASE\_URL`
-
-\- `RABBITMQ\_URL`
-
-\- `REDIS\_URL`
-
-
-
-Ensure these values match the actual database and container configuration.
-
-
-
-\## 3. Starting Backend and Workers
-
-
-
-Start the API:
-
-
+Start the frontend in a separate terminal:
 
 ```bash
-
-cd backend
-
-npm install
-
-npm run dev
-
-```
-
-
-
-Start each worker in a separate terminal:
-
-
-
-```bash
-
-npm run worker:application
-
-```
-
-
-
-```bash
-
-npm run worker:admit-card
-
-```
-
-
-
-```bash
-
-npm run worker:notification
-
-```
-
-
-
-Start the frontend in another terminal:
-
-
-
-```bash
-
 cd frontend
-
 npm install
-
 npm run dev
-
 ```
 
+Open the candidate portal at `http://localhost:5173`.
 
+Swagger documentation is available at `http://localhost:5000/api-docs`.
 
-\## 4. API and Monitoring
+RabbitMQ Management UI is available at `http://localhost:15672`. Use the credentials configured by the Compose RabbitMQ service.
 
+## 3. Environment configuration
 
+The Compose backend services receive their database, RabbitMQ, and Redis connection settings from the Compose environment.
 
-Swagger documentation:
+For running backend processes directly on the host instead of through Compose, configure `backend/.env` with:
 
+- `DATABASE_URL` pointing to `127.0.0.1:5433`.
+- `RABBITMQ_URL` pointing to the host RabbitMQ listener.
+- `REDIS_URL` pointing to the host Redis listener.
 
+Do not start a host API or worker on a port already occupied by its Compose container. Choose either the Compose-managed backend processes or the corresponding host development process.
 
-`http://localhost:5000/api-docs`
+## 4. Worker operations
 
+The Compose environment starts the application, admit-card, and notification workers as separate processes.
 
+For local development outside Compose, run the relevant command from `backend`, in its own terminal:
 
-RabbitMQ Management UI:
+```bash
+npm run worker:application
+npm run worker:admit-card
+npm run worker:notification
+```
 
+Inspect worker logs with:
 
+```bash
+docker compose logs --tail 100 application-worker admit-card-worker notification-worker
+```
 
-`http://localhost:15672`
-
-
-
-Use the management UI to inspect broker status and queues. Credentials depend on the RabbitMQ configuration.
-
-
-
-Check backend terminal output for database, broker, and worker connection errors.
-
-
-
-\## 5. Allocation Operations
-
-
+## 5. Allocation operations
 
 The allocation process:
 
+- Processes applications in batches of 500.
+- Prioritizes accessibility-required applications.
+- Uses PostgreSQL advisory locking to prevent concurrent allocation jobs for the same examination.
+- Persists job progress to support recovery.
+- Tracks allocation failures and retries unresolved failures.
 
-
-\- Processes applications in batches of 500.
-
-\- Prioritizes accessibility-required applications.
-
-\- Uses PostgreSQL advisory locking to prevent concurrent allocation jobs for the same examination.
-
-\- Persists job progress to support recovery.
-
-\- Tracks allocation failures and retries unresolved failures.
-
-
-
-Allocation verification:
-
-
+Run the allocation verification and local load test from `backend`:
 
 ```bash
-
 npm run scenario:verify:allocation
-
-```
-
-
-
-Run the allocation load test:
-
-
-
-```bash
-
 npm run load-test:allocation
-
 ```
 
+The recorded local test processed 500 applications in 4,871 ms, approximately 102.65 applications per second. This is a single-run development result, not a production capacity guarantee.
 
+## 6. Failure and recovery
 
-The recorded local test processed 500 applications in 4,871 ms, achieving approximately 102.65 applications per second. This is a single-run local result, not a production capacity guarantee.
+### API unavailable
 
+1. Inspect API container logs: `docker compose logs --tail 100 api`.
+2. Verify PostgreSQL, RabbitMQ, and Redis health with `docker compose ps`.
+3. Resolve the underlying connection or application error before restarting the affected service.
 
+### Worker unavailable
 
-\## 6. Failure and Recovery
+1. Inspect the affected worker logs.
+2. Check RabbitMQ connectivity and queue state in the management UI.
+3. Restart the affected worker after resolving the cause: `docker compose restart admit-card-worker` (replace the service name as appropriate).
+4. Verify resulting database records and generated files.
 
+### Allocation interrupted
 
+1. Inspect the allocation job status and persisted progress.
+2. Re-submit the allocation request for the same examination to resume the existing job.
+3. Run the allocation verification script and inspect the resulting database records.
 
-\### API unavailable
+### Admit-card generation issue
 
+1. Inspect `admit-card-worker` logs and the relevant RabbitMQ queues.
+2. Check the admit-card record status and the PDF under the shared storage volume.
+3. Restart the worker after resolving the underlying issue.
+4. Verify that the card is still active and that the generated PDF is available.
 
+## 7. Scaling considerations
 
-1\. Inspect backend terminal logs.
+Worker processes can be scaled independently from the API in a production deployment. Before increasing concurrency, validate database connection limits and ensure that duplicate processing and state transitions remain safe.
 
-2\. Verify PostgreSQL, RabbitMQ, and Redis availability.
+Recommended production improvements include:
 
-3\. Restart the API after resolving the underlying issue.
+- Scaling workers based on queue depth and processing latency.
+- Bounded concurrency to protect PostgreSQL.
+- Bounded retries and dead-letter queues.
+- Queue-depth and processing-latency alerts.
+- Transactional outbox for reliable database-to-broker publishing.
+- Durable object storage for generated PDFs and uploaded files.
+- Separate service databases only if independently deployed services are introduced.
 
+These are recommendations, not claims that all capabilities are currently implemented.
 
-
-\### Worker unavailable
-
-
-
-1\. Inspect the worker process logs.
-
-2\. Check RabbitMQ connectivity and queue state.
-
-3\. Restart the affected worker.
-
-4\. Verify resulting database records.
-
-
-
-\### Allocation interrupted
-
-
-
-1\. Inspect the allocation job status.
-
-2\. Check its persisted progress and failure records.
-
-3\. Restart the backend if necessary.
-
-4\. Re-submit the allocation request for the same examination to resume the existing job.
-
-5\. Run the allocation verification script.
-
-
-
-\### Admit-card generation issue
-
-
-
-1\. Inspect the admit-card worker logs.
-
-2\. Check the relevant message and database records.
-
-3\. Restart the worker after resolving the issue.
-
-4\. Verify generated card status and PDF availability.
-
-
-
-\## 7. Scaling Considerations
-
-
-
-Worker processes can be started separately from the API.
-
-
-
-For a production deployment, consider:
-
-
-
-\- Scaling workers independently according to queue depth.
-
-\- Using bounded concurrency to protect PostgreSQL.
-
-\- Applying retry limits and dead-letter queues.
-
-\- Adding queue-depth and processing-latency alerts.
-
-\- Using a transactional outbox for reliable event publishing.
-
-\- Storing generated PDFs in durable object storage.
-
-\- Separating independently scalable services and their databases.
-
-
-
-These are recommended improvements, not all currently implemented capabilities.
-
-
-
-\## 8. Data Correctness and Safety
-
-
+## 8. Data correctness and safety
 
 Important correctness checks include:
 
+- Unique application allocation.
+- Unique seat assignment within an examination.
+- Centre capacity enforcement.
+- Accessibility allocation priority.
+- Allocation job recovery and progress tracking.
+- Admit-card invalidation and regeneration during centre reallocation.
+- Conditional admit-card completion so an invalidated card is not marked generated by an older in-flight job.
 
+A production deployment would additionally require stronger authentication and authorization, audit monitoring, backups, retention policies, and protection of candidate personal information.
 
-\- Unique application allocation.
+## 9. Current operational limitations
 
-\- Unique seat assignment within an examination.
-
-\- Centre capacity enforcement.
-
-\- Accessibility allocation priority.
-
-\- Allocation job recovery and progress tracking.
-
-\- Admit-card invalidation and regeneration during centre reallocation.
-
-
-
-Production deployment should additionally include authentication, authorization, audit monitoring, backups, retention policies, and protection of candidate personal information.
-
-
-
-\## 9. Current Operational Limitations
-
-
-
-\- The project is a local prototype, not a production deployment.
-
-\- Docker Compose starts infrastructure, not the API or workers.
-
-\- The backend is a modular monolith.
-
-\- Production monitoring and alerting are not configured.
-
-\- Dead-letter queue and transactional outbox guarantees require further implementation.
-
-\- The load test measures allocation, not result lookup.
-
-\- No production-scale capacity or monthly infrastructure cost is claimed.
-
-
-
+- This is a local assessment prototype; a public deployment is not required for the submitted demonstration.
+- Docker Compose starts the backend API processes, workers, and infrastructure; the frontend development server is started separately.
+- Backend business modules share a codebase and database; this is not a set of independently deployed microservices.
+- Production monitoring and alerting are not configured.
+- A complete dead-letter and transactional-outbox strategy is not implemented.
+- The load test measures allocation and result-history lookup only; neither is a production capacity benchmark.
+- No production-scale capacity or monthly infrastructure cost is claimed.
