@@ -6,6 +6,7 @@ import {
   createNormalizationVersion,
   rescoreExam,
   getCandidateResultHistory,
+  publishResultRevision,
 } from "../service/scoring.service";
 import uploadAnswerSheetImage from "../middleware/uploadAnswerSheet";
 

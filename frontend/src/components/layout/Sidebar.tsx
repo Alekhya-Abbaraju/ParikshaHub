@@ -6,6 +6,7 @@ import {
   CreditCard,
   Download,
   Upload,
+  Award,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
@@ -14,7 +15,8 @@ const navigationItems = [
   { label: "My Applications", path: "/applications", icon: FileText },
   { label: "Examinations", path: "/examinations", icon: CalendarDays },
   { label: "Payments", path: "/payments", icon: CreditCard },
-  { label: "Admit Cards", path: "/admit-cards", icon: Download },\n  { label: "Results", path: "/results", icon: Award },
+  { label: "Admit Cards", path: "/admit-cards", icon: Download },
+  { label: "Results", path: "/results", icon: Award },
   { label: "Hub Batch Operations", path: "/hub-batches", icon: Upload },
 ];
 
