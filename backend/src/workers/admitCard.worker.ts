@@ -121,10 +121,10 @@ const startAdmitCardWorker = async () => {
     console.log("Admit Card Worker started (urgent queue is consumed first)");
     // Register the urgent consumer first. With prefetch=1 it receives the next
     // available slot before the bulk consumer can take another message.
-    await channel.consume("admit-card.urgent.queue", (msg) => {
+    await channel.consume("admit-card.urgent.queue", (msg: ConsumeMessage | null) => {
       if (msg) void processQueueMessage(channel, msg);
     });
-    await channel.consume("admit-card.queue", (msg) => {
+    await channel.consume("admit-card.queue", (msg: ConsumeMessage | null) => {
       if (msg) void processQueueMessage(channel, msg);
     });
   } catch (error) {
