@@ -187,7 +187,7 @@ This is a take-home prototype, not a collection of independently developed and d
 
 - GitHub repository: https://github.com/Alekhya-Abbaraju/ParikshaHub
 - Local demonstration: Run the project using the Docker Compose and frontend instructions above. A public deployment is not required for this assessment.
-- Walkthrough video: Add the Google Drive recording URL when the recording is ready.
+- Walkthrough video: https://drive.google.com/file/d/1tzpx5CPJYIrLxMgqly9r2f7A8fr5q5dq/view?usp=drive_link
 
 ## AI Assistance
 
