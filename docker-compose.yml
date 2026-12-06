@@ -1,0 +1,190 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: parikshahub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pariksha
+      POSTGRES_PASSWORD: pariksha_dev_password
+      POSTGRES_DB: parikshahub
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pariksha -d parikshahub"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: parikshahub-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: parikshahub-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment: &backend-env
+      DATABASE_URL: postgresql://pariksha:pariksha_dev_password@postgres:5432/parikshahub?schema=public
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-api
+    command: ["node", "dist/index.js"]
+    environment:
+      <<: *backend-env
+      PORT: 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - parikshahub_storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  candidate-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-candidate
+    command: ["node", "dist/services/candidate/index.js"]
+    environment:
+      <<: *backend-env
+      CANDIDATE_PORT: 5001
+    ports:
+      - "5001:5001"
+    volumes:
+      - parikshahub_storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  payment-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-payment
+    command: ["node", "dist/services/payment/index.js"]
+    environment:
+      <<: *backend-env
+      PAYMENT_PORT: 5002
+    ports:
+      - "5002:5002"
+    volumes:
+      - parikshahub_storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  examination-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-examination
+    command: ["node", "dist/services/examination/index.js"]
+    environment:
+      <<: *backend-env
+      EXAMINATION_PORT: 5003
+    ports:
+      - "5003:5003"
+    volumes:
+      - parikshahub_storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  notification-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-notification-worker
+    command: ["node", "dist/workers/notification.worker.js"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  application-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-application-worker
+    command: ["node", "dist/workers/application.worker.js"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  admit-card-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: parikshahub-admit-card-worker
+    command: ["node", "dist/workers/admitCard.worker.js"]
+    environment:
+      <<: *backend-env
+    volumes:
+      - parikshahub_storage:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  parikshahub_storage:

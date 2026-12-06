@@ -1,0 +1,409 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+  APPLICATION_CLOSED
+  COMPLETED
+}
+
+enum AllocationJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  TIMED_OUT
+  REFUNDED
+}
+
+enum PaymentProvider {
+  MOCK_GATEWAY
+}
+
+model Candidate {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  photoUrl  String?
+  createdAt DateTime @default(now())
+
+  applications Application[]
+}
+
+model Exam {
+  id                    String                 @id @default(uuid())
+  title                 String
+  code                  String                 @unique
+  description           String?
+  applicationStart      DateTime
+  applicationEnd        DateTime
+  examDate              DateTime
+  status                ExamStatus             @default(DRAFT)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  examCentres           ExamCentre[]
+  applications          Application[]
+  allocationJob         AllocationJob?
+  answerKeyVersions     AnswerKeyVersion[]
+  normalizationVersions NormalizationVersion[]
+  answerSheets          AnswerSheet[]
+  resultRevisions       ResultRevision[]
+}
+
+model Application {
+  id                 String                 @id @default(uuid())
+  candidateId        String
+  examId             String
+  status             ApplicationStatus      @default(SUBMITTED)
+  submittedAt        DateTime               @default(now())
+  createdAt          DateTime               @default(now())
+  preference         ApplicationPreference?
+  allocation         ExamAllocation?
+  updatedAt          DateTime               @updatedAt
+  allocationFailures AllocationFailure[]
+
+  candidate   Candidate    @relation(fields: [candidateId], references: [id])
+  exam        Exam         @relation(fields: [examId], references: [id])
+  payments    Payment[]
+  admitCards  AdmitCard[]
+  answerSheet AnswerSheet?
+
+  @@unique([candidateId, examId])
+  @@index([examId])
+}
+
+model Payment {
+  id               String          @id @default(uuid())
+  applicationId    String
+  amount           Decimal         @db.Decimal(10, 2)
+  currency         String          @default("INR")
+  status           PaymentStatus   @default(PENDING)
+  provider         PaymentProvider @default(MOCK_GATEWAY)
+  idempotencyKey   String          @unique
+  gatewayReference String?         @unique
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@index([applicationId])
+}
+
+model NotificationLog {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  paymentId     String?
+  applicationId String
+  status        String   @default("PROCESSED")
+  processedAt   DateTime @default(now())
+
+  createdAt DateTime @default(now())
+}
+
+model ApplicationEventLog {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  applicationId String
+  status        String   @default("PROCESSED")
+  processedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+}
+
+enum AdmitCardStatus {
+  PENDING
+  GENERATING
+  GENERATED
+  FAILED
+  INVALIDATED
+}
+
+model AdmitCard {
+  id            String          @id @default(uuid())
+  applicationId String
+  rollNumber    String          @unique
+  version       Int             @default(1)
+  status        AdmitCardStatus @default(PENDING)
+  fileUrl       String?
+  generatedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+
+  @@unique([applicationId, version])
+  @@index([applicationId])
+}
+
+enum AllocationStatus {
+  ALLOCATED
+  CANCELLED
+}
+
+model Centre {
+  id                         String   @id @default(uuid())
+  name                       String
+  code                       String   @unique
+  city                       String
+  address                    String
+  hasAccessibilityFacilities Boolean  @default(false)
+  isActive                   Boolean  @default(true)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  examCentres ExamCentre[]
+  preferredBy ApplicationPreference[]
+}
+
+model ExamCentre {
+  id                       String    @id @default(uuid())
+  examId                   String
+  centreId                 String
+  capacity                 Int
+  accessibleSeatCapacity   Int       @default(0)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  allocatedCount           Int       @default(0)
+  accessibleAllocatedCount Int       @default(0)
+  isAvailable              Boolean   @default(true)
+  cancelledAt              DateTime?
+  nextSeatNumber           Int       @default(1)
+
+  exam        Exam             @relation(fields: [examId], references: [id])
+  centre      Centre           @relation(fields: [centreId], references: [id])
+  allocations ExamAllocation[]
+
+  @@unique([examId, centreId])
+  @@index([examId])
+  @@index([centreId])
+}
+
+model ApplicationPreference {
+  id                    String   @id @default(uuid())
+  applicationId         String   @unique
+  preferredCity         String?
+  preferredCentreId     String?
+  requiresAccessibility Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  application     Application @relation(fields: [applicationId], references: [id])
+  preferredCentre Centre?     @relation(fields: [preferredCentreId], references: [id])
+
+  @@index([preferredCity])
+}
+
+model ExamAllocation {
+  id            String           @id @default(uuid())
+  applicationId String           @unique
+  examCentreId  String
+  seatNumber    Int
+  status        AllocationStatus @default(ALLOCATED)
+  allocatedAt   DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id])
+  examCentre  ExamCentre  @relation(fields: [examCentreId], references: [id])
+
+  @@unique([examCentreId, seatNumber])
+  @@index([examCentreId])
+}
+
+model AllocationJob {
+  id             String              @id @default(uuid())
+  examId         String              @unique
+  status         AllocationJobStatus @default(PENDING)
+  currentPhase   String              @default("ACCESSIBILITY")
+  cursorId       String?
+  processedCount Int                 @default(0)
+  allocatedCount Int                 @default(0)
+  failedCount    Int                 @default(0)
+  lastError      String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  failures       AllocationFailure[]
+
+  exam Exam @relation(fields: [examId], references: [id])
+
+  @@index([status])
+}
+
+model AllocationFailure {
+  id            String    @id @default(uuid())
+  jobId         String
+  applicationId String
+  attempts      Int       @default(1)
+  lastError     String
+  resolvedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  job         AllocationJob @relation(fields: [jobId], references: [id])
+  application Application   @relation(fields: [applicationId], references: [id])
+
+  @@unique([jobId, applicationId])
+  @@index([jobId])
+  @@index([resolvedAt])
+}
+
+enum HubBatchStatus {
+  UPLOADING
+  COMPLETED
+}
+
+model HubBatch {
+  id             String         @id @default(uuid())
+  hubId          String
+  batchHash      String         @unique
+  totalChunks    Int
+  receivedChunks Int[]          @default([])
+  status         HubBatchStatus @default(UPLOADING)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  chunks HubBatchChunk[]
+
+  @@index([hubId])
+  @@index([status])
+}
+
+model HubBatchChunk {
+  id         String   @id @default(uuid())
+  batchId    String
+  chunkIndex Int
+  records    Json
+  createdAt  DateTime @default(now())
+
+  batch HubBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, chunkIndex])
+  @@index([batchId])
+}
+
+enum AnswerSheetStatus {
+  UPLOADED
+  SCORED
+  INVALID
+}
+
+model AnswerKeyVersion {
+  id        String   @id @default(uuid())
+  examId    String
+  version   Int
+  reason    String
+  questions Json
+  createdAt DateTime @default(now())
+
+  exam            Exam             @relation(fields: [examId], references: [id])
+  resultRevisions ResultRevision[]
+
+  @@unique([examId, version])
+}
+
+model AnswerSheet {
+  id            String            @id @default(uuid())
+  applicationId String            @unique
+  examId        String
+  shiftCode     String
+  imageUrl      String?
+  answers       Json
+  status        AnswerSheetStatus @default(UPLOADED)
+  uploadedAt    DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  application Application       @relation(fields: [applicationId], references: [id])
+  exam        Exam              @relation(fields: [examId], references: [id])
+  results     CandidateResult[]
+
+  @@index([examId, shiftCode])
+  @@index([status])
+}
+
+model NormalizationVersion {
+  id            String   @id @default(uuid())
+  examId        String
+  version       Int
+  overallMean   Float
+  overallStdDev Float
+  reason        String
+  createdAt     DateTime @default(now())
+
+  exam            Exam                 @relation(fields: [examId], references: [id])
+  shifts          ShiftNormalization[]
+  resultRevisions ResultRevision[]
+
+  @@unique([examId, version])
+}
+
+model ShiftNormalization {
+  id                     String @id @default(uuid())
+  normalizationVersionId String
+  shiftCode              String
+  mean                   Float
+  stdDev                 Float
+
+  normalizationVersion NormalizationVersion @relation(fields: [normalizationVersionId], references: [id])
+
+  @@unique([normalizationVersionId, shiftCode])
+}
+
+model ResultRevision {
+  id                     String    @id @default(uuid())
+  examId                 String
+  version                Int
+  answerKeyVersionId     String
+  normalizationVersionId String
+  reason                 String
+  publishedAt            DateTime?
+  createdAt              DateTime  @default(now())
+
+  exam                 Exam                 @relation(fields: [examId], references: [id])
+  answerKeyVersion     AnswerKeyVersion     @relation(fields: [answerKeyVersionId], references: [id])
+  normalizationVersion NormalizationVersion @relation(fields: [normalizationVersionId], references: [id])
+  results              CandidateResult[]
+
+  @@unique([examId, version])
+}
+
+model CandidateResult {
+  id               String   @id @default(uuid())
+  answerSheetId    String
+  resultRevisionId String
+  rawMarks         Float
+  normalizedMarks  Float
+  correctCount     Int
+  wrongCount       Int
+  blankCount       Int
+  droppedCount     Int
+  explanation      Json
+  scoredAt         DateTime @default(now())
+
+  answerSheet    AnswerSheet    @relation(fields: [answerSheetId], references: [id])
+  resultRevision ResultRevision @relation(fields: [resultRevisionId], references: [id])
+
+  @@unique([answerSheetId, resultRevisionId])
+  @@index([resultRevisionId, normalizedMarks])
+}

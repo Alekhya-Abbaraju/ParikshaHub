@@ -1,0 +1,8 @@
+### Register candidate
+POST http://localhost:5000/api/candidates
+Content-Type: application/json
+
+{
+  "name": "Test Candidate",
+  "email": "candidate1@example.com"
+}

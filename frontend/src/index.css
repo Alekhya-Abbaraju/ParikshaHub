@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+body {
+  margin: 0;
+  font-family: Inter, sans-serif;
+  background: #f6f7fb;
+}
+/* Show pointer cursor on interactive elements */
+button,
+a,
+[role="button"],
+select,
+summary {
+  cursor: pointer;
+}
+
+/* Disabled elements should not show pointer */
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}

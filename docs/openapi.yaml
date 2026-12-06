@@ -1,0 +1,853 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "ParikshaHub API",
+    "version": "1.0.0",
+    "description": "State Recruitment Examination Platform API"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5000"
+    }
+  ],
+  "paths": {
+    "/api/candidates": {
+      "get": {
+        "summary": "Get all candidates",
+        "tags": [
+          "Candidates"
+        ],
+        "responses": {
+          "200": {
+            "description": "List of candidates retrieved successfully"
+          }
+        }
+      },
+      "post": {
+        "summary": "Register a new candidate",
+        "tags": [
+          "Candidates"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Test Candidate"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "candidate@example.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Candidate registered successfully"
+          },
+          "400": {
+            "description": "Invalid request data"
+          },
+          "409": {
+            "description": "Email already registered"
+          }
+        }
+      }
+    },
+    "/api/candidates/{id}": {
+      "get": {
+        "summary": "Get candidate by ID",
+        "tags": [
+          "Candidates"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidate found"
+          },
+          "404": {
+            "description": "Candidate not found"
+          }
+        }
+      }
+    },
+    "/api/exams": {
+      "get": {
+        "summary": "Get all exams",
+        "tags": [
+          "Exams"
+        ],
+        "responses": {
+          "200": {
+            "description": "Exams retrieved successfully"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a new exam",
+        "tags": [
+          "Exams"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "code",
+                  "applicationStart",
+                  "applicationEnd",
+                  "examDate"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "example": "State Group 2 Examination"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "SG2-2026"
+                  },
+                  "description": {
+                    "type": "string",
+                    "example": "State recruitment examination"
+                  },
+                  "applicationStart": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "applicationEnd": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "examDate": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Exam created successfully"
+          },
+          "400": {
+            "description": "Invalid request data"
+          },
+          "409": {
+            "description": "Exam code already exists"
+          }
+        }
+      }
+    },
+    "/api/exams/{id}": {
+      "get": {
+        "summary": "Get exam by ID",
+        "tags": [
+          "Exams"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exam found"
+          },
+          "404": {
+            "description": "Exam not found"
+          }
+        }
+      }
+    },
+    "/api/exams/{id}/status": {
+      "patch": {
+        "summary": "Update exam status",
+        "tags": [
+          "Exams"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "PUBLISHED",
+                      "APPLICATION_CLOSED",
+                      "COMPLETED"
+                    ],
+                    "example": "PUBLISHED"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Exam status updated"
+          },
+          "400": {
+            "description": "Invalid status"
+          },
+          "404": {
+            "description": "Exam not found"
+          }
+        }
+      }
+    },
+    "/api/applications": {
+      "get": {
+        "summary": "Get all applications",
+        "tags": [
+          "Applications"
+        ],
+        "responses": {
+          "200": {
+            "description": "Applications retrieved successfully"
+          }
+        }
+      },
+      "post": {
+        "summary": "Submit a new application",
+        "tags": [
+          "Applications"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "candidateId",
+                  "examId"
+                ],
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "8935636c-7e2a-428c-9a8a-7fc5f7cf8d51"
+                  },
+                  "examId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "b8736b0e-6b1d-442b-a18d-1d3b17ab3955"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Application submitted successfully"
+          },
+          "400": {
+            "description": "Invalid data or application window closed"
+          },
+          "404": {
+            "description": "Candidate or exam not found"
+          },
+          "409": {
+            "description": "Duplicate application"
+          }
+        }
+      }
+    },
+    "/api/applications/{id}": {
+      "get": {
+        "summary": "Get application by ID",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Application found"
+          },
+          "404": {
+            "description": "Application not found"
+          }
+        }
+      }
+    },
+    "/api/applications/candidate/{candidateId}": {
+      "get": {
+        "summary": "Get applications by candidate",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "name": "candidateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidate applications retrieved"
+          }
+        }
+      }
+    },
+    "/api/payments": {
+      "post": {
+        "summary": "Initiate a payment",
+        "tags": [
+          "Payments"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "applicationId",
+                  "amount",
+                  "idempotencyKey"
+                ],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "21a5a9dd-8d0b-43d6-9ec1-8900c673fca1"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "example": 500
+                  },
+                  "idempotencyKey": {
+                    "type": "string",
+                    "example": "APP-PAYMENT-2026-001"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Payment initiated successfully"
+          },
+          "400": {
+            "description": "Invalid payment details"
+          },
+          "404": {
+            "description": "Application not found"
+          }
+        }
+      }
+    },
+    "/api/payments/callback": {
+      "post": {
+        "summary": "Process payment gateway callback",
+        "tags": [
+          "Payments"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "paymentId",
+                  "gatewayReference",
+                  "status"
+                ],
+                "properties": {
+                  "paymentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "4f1a7d03-bb9d-4014-8331-6f335c4f97e2"
+                  },
+                  "gatewayReference": {
+                    "type": "string",
+                    "example": "MOCK-TXN-001"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "SUCCESS",
+                      "FAILED"
+                    ],
+                    "example": "SUCCESS"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment callback processed"
+          },
+          "404": {
+            "description": "Payment not found"
+          }
+        }
+      }
+    },
+    "/api/payments/{id}/timeout": {
+      "post": {
+        "summary": "Simulate payment timeout",
+        "description": "Marks a pending payment as TIMED_OUT. A late gateway callback may subsequently resolve the payment.",
+        "tags": [
+          "Payments"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment timeout processed"
+          },
+          "404": {
+            "description": "Payment not found"
+          }
+        }
+      }
+    },
+    "/api/payments/application/{applicationId}": {
+      "get": {
+        "summary": "Get all payments for an application",
+        "tags": [
+          "Payments"
+        ],
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "21a5a9dd-8d0b-43d6-9ec1-8900c673fca1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Application payments retrieved successfully"
+          },
+          "400": {
+            "description": "Invalid application ID"
+          },
+          "500": {
+            "description": "Unable to fetch application payments"
+          }
+        }
+      }
+    },
+    "/api/payments/{id}": {
+      "get": {
+        "summary": "Get payment by ID",
+        "tags": [
+          "Payments"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Payment found"
+          },
+          "404": {
+            "description": "Payment not found"
+          }
+        }
+      }
+    },
+    "/api/admit-cards/{applicationId}": {
+      "post": {
+        "summary": "Create an admit card for an accepted application",
+        "tags": [
+          "Admit Cards"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "applicationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Admit card generation requested"
+          },
+          "404": {
+            "description": "Application not found"
+          },
+          "409": {
+            "description": "Application is not accepted"
+          }
+        }
+      },
+      "get": {
+        "summary": "Get admit card by application ID",
+        "tags": [
+          "Admit Cards"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "applicationId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Admit card details retrieved"
+          },
+          "404": {
+            "description": "Admit card not found"
+          }
+        }
+      }
+    },
+    "/api/allocations/centres": {
+      "post": {
+        "summary": "Register an examination centre",
+        "tags": [
+          "Allocations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "code",
+                  "city",
+                  "address"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Hyderabad Government Examination Centre"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "HYD-GOV-001"
+                  },
+                  "city": {
+                    "type": "string",
+                    "example": "Hyderabad"
+                  },
+                  "address": {
+                    "type": "string",
+                    "example": "Government Examination Complex, Hyderabad"
+                  },
+                  "hasAccessibilityFacilities": {
+                    "type": "boolean",
+                    "example": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Centre created successfully"
+          },
+          "400": {
+            "description": "Invalid centre details"
+          }
+        }
+      }
+    },
+    "/api/allocations/exam-centres": {
+      "post": {
+        "summary": "Configure a centre for an examination",
+        "tags": [
+          "Allocations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "examId",
+                  "centreId",
+                  "capacity",
+                  "accessibleSeatCapacity"
+                ],
+                "properties": {
+                  "examId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "b8736b0e-6b1d-442b-a18d-1d3b17ab3955"
+                  },
+                  "centreId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "7246fec2-33e2-4fa9-80d2-6fefb75196ff"
+                  },
+                  "capacity": {
+                    "type": "integer",
+                    "example": 1000
+                  },
+                  "accessibleSeatCapacity": {
+                    "type": "integer",
+                    "example": 50
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Examination centre configured"
+          },
+          "400": {
+            "description": "Invalid configuration"
+          }
+        }
+      }
+    },
+    "/api/allocations/preferences": {
+      "post": {
+        "summary": "Save candidate centre preferences",
+        "tags": [
+          "Allocations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "applicationId",
+                  "requiresAccessibility"
+                ],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "21a5a9dd-8d0b-43d6-9ec1-8900c673fca1"
+                  },
+                  "preferredCentreId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "example": "7246fec2-33e2-4fa9-80d2-6fefb75196ff"
+                  },
+                  "preferredCity": {
+                    "type": "string",
+                    "example": "Hyderabad"
+                  },
+                  "requiresAccessibility": {
+                    "type": "boolean",
+                    "example": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Preferences saved"
+          },
+          "400": {
+            "description": "Invalid preferences"
+          }
+        }
+      }
+    },
+    "/api/allocations/exams/{examId}/centres": {
+      "get": {
+        "summary": "Get centres configured for an examination",
+        "tags": [
+          "Allocations"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "examId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Centres retrieved successfully"
+          }
+        }
+      }
+    },
+    "/api/allocations/exams/{examId}/allocate": {
+      "post": {
+        "summary": "Start or resume examination seat allocation",
+        "tags": [
+          "Allocations"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "examId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Allocation completed successfully"
+          },
+          "400": {
+            "description": "Invalid examination ID"
+          },
+          "409": {
+            "description": "Allocation is already running"
+          },
+          "500": {
+            "description": "Allocation failed"
+          }
+        }
+      }
+    },
+    "/api/allocations/exams/{examId}/centres/{centreId}/cancel": {
+      "post": {
+        "summary": "Cancel an examination centre and reallocate candidates",
+        "tags": [
+          "Allocations"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "examId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "centreId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Centre cancelled and reallocation attempted"
+          },
+          "404": {
+            "description": "Examination centre not found"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        }
+      }
+    }
+  }
+}
