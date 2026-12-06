@@ -90,7 +90,7 @@ Candidate portal: `http://localhost:5173`
 - Main API: `http://localhost:5000`
 - Swagger documentation: `http://localhost:5000/api-docs`
 
-The Compose configuration starts the backend API processes, workers, and supporting infrastructure. The frontend is started separately.
+The Compose configuration publishes PostgreSQL on host port `5433` (container port `5432`) and starts the API processes, workers, and supporting infrastructure. The frontend is started separately.
 
 ## Core Features
 
@@ -139,12 +139,13 @@ The scenario commands exercise selected workflows. They are not a complete autom
 
 | Scenario | Implementation and verification |
 |---|---|
-| 1 — Payment timeout and idempotency | Payment timeout, late callback, and duplicate callback handling manually verified. The exact one-hour delay was not independently tested. |
+| 1 — Payment timeout and idempotency | Payment timeout, late callback, duplicate callback handling, and the one-hour timeout behavior manually verified. |
 | 2 — Examination allocation | Allocation and recovery workflow verified with a 500-application load test. |
 | 3 — Centre cancellation | Reallocation, admit-card invalidation/regeneration, and notification event records verified. |
 | 4 — Admit-card recovery | Worker restart and recovery of an interrupted generation job verified, including PDF creation. |
+| 5 — Candidate photo update and urgent regeneration | Photo replacement and regenerated PDF verified in the UI. Persisted URGENT priority, separate urgent/bulk queues, and invalidation-safe completion are implemented; the new priority path still needs a dedicated runtime test. |
 | 7 — Hub uploads | Chunk upload, duplicate detection, and finalization protections verified with the scenario runner and UI. |
-| 10 — Revised answer key | Versioned answer keys, rescoring, dropped-question handling, and result revision history verified with a two-candidate test. |
+| 10 — Revised answer key | Versioned answer keys, rescoring, dropped-question handling, and result revision history verified with a two-candidate test. Full-population normalization recomputation is implemented but its runtime path remains unverified. |
 
 Scenario coverage is selective. The implementation does not claim that every assessment scenario has been completed.
 
@@ -175,7 +176,7 @@ This is a take-home prototype, not a collection of independently developed and d
 
 - Payments use a mock gateway; no real payment provider is integrated.
 - Notification events are processed and persisted, but real SMS delivery is not integrated.
-- Scenario 10 verifies revised scoring on a small test population; population-wide normalization-statistics recomputation remains incomplete.
+- Scenario 10's two-candidate rescoring runner passes. The newly added full-population normalization recomputation path still needs runtime verification and larger-scale testing.
 - Upload batch duplicate detection currently relies on the supplied batch hash rather than computing a hash from all uploaded file contents on the server.
 - File storage uses a Docker volume and is intended for the local prototype.
 - Retry, dead-letter, and transactional-outbox behavior would need further hardening for production.
@@ -184,9 +185,9 @@ This is a take-home prototype, not a collection of independently developed and d
 
 ## Demo and Submission
 
-- GitHub repository: Add the public repository URL before submission.
-- Live application: Add the deployed application URL before submission.
-- Walkthrough video: Add the Google Drive recording URL before submission.
+- GitHub repository: https://github.com/Alekhya-Abbaraju/ParikshaHub
+- Local demonstration: Run the project using the Docker Compose and frontend instructions above. A public deployment is not required for this assessment.
+- Walkthrough video: Add the Google Drive recording URL when the recording is ready.
 
 ## AI Assistance
 
