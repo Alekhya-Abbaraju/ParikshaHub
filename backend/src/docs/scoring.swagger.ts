@@ -41,6 +41,21 @@ export const scoringPaths = {
     }
   },
 
+"/api/scoring/exams/{examId}/revisions/{revisionId}/publish": {
+  post: {
+    tags: ["Examination Scoring"],
+    summary: "Publish a complete result revision for candidate access",
+    parameters: [
+      { name: "examId", in: "path", required: true, schema: { type: "string", format: "uuid" } },
+      { name: "revisionId", in: "path", required: true, schema: { type: "string", format: "uuid" } }
+    ],
+    responses: {
+      "200": { description: "Result revision published" },
+      "400": { description: "Revision is invalid, incomplete, or not the latest revision" }
+    }
+  }
+},
+
 "/api/scoring/answer-sheets/{applicationId}/results": {
   get: {
     tags: ["Examination Scoring"],
