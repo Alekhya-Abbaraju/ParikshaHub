@@ -22,6 +22,7 @@ import Examinations from "./components/dashboard/Examinations";
 import Payments from "./components/dashboard/Payments";
 import AdmitCards from "./components/dashboard/AdmitCards";
 import HubBatchUpload from "./components/dashboard/HubBatchUpload";
+import Results from "./components/dashboard/Results";
 
 import {
   getApplicationsByCandidateId,
@@ -73,6 +74,7 @@ function AppLayout() {
     "/examinations": "Examinations",
     "/payments": "Payments",
     "/admit-cards": "Admit Cards",
+    "/results": "Examination Results",
     "/profile": "My Profile",
     "/hub-batches": "Hub Batch Upload",
   };
@@ -307,6 +309,11 @@ const handlePhotoUpdated = async () => {
     />
   }
 />
+
+          <Route
+            path="/results"
+            element={<Results applications={applications} loading={loading} />}
+          />
 
           <Route
             path="/admit-cards"
