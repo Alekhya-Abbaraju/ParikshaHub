@@ -81,6 +81,18 @@ router.post("/exams/:examId/rescore", async (req, res) => {
   }
 });
 
+router.post("/exams/:examId/revisions/:revisionId/publish", async (req, res) => {
+  try {
+    const result = await publishResultRevision(
+      req.params.examId as string,
+      req.params.revisionId as string
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
 router.get("/answer-sheets/:applicationId/results", async (req, res) => {
   try {
     const result = await getCandidateResultHistory(
