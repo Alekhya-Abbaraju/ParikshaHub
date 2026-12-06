@@ -278,6 +278,7 @@ export async function getCandidateResultHistory(applicationId: string) {
     where: { applicationId },
     include: {
       results: {
+        where: { resultRevision: { publishedAt: { not: null } } },
         include: {
           resultRevision: true,
         },
@@ -301,6 +302,7 @@ export async function getCandidateResultHistory(applicationId: string) {
 
       return {
         revision: result.resultRevision.version,
+        publishedAt: result.resultRevision.publishedAt,
         reason: result.resultRevision.reason,
         answerKeyVersion: result.resultRevision.answerKeyVersionId,
         normalizationVersion: result.resultRevision.normalizationVersionId,
