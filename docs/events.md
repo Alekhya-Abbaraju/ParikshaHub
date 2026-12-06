@@ -76,7 +76,26 @@ Further production improvements:
 
 The current worker rejects failed messages without requeueing. A complete retry and dead-letter strategy is not implemented.
 
-## 6. Current Scope and Limitations
+## 6. Admit-card generation priority
+
+Admit-card generation requests use the durable `parikshahub.events` topic exchange, with separate routing keys and queues:
+
+| Priority | Routing key | Queue |
+|---|---|---|
+| URGENT | `admit-card.generate.urgent` | `admit-card.urgent.queue` |
+| BULK | `admit-card.generate.bulk` | `admit-card.queue` |
+
+The publisher reads the persisted `generationPriority` value, defaults non-URGENT values to BULK, publishes a persistent `ADMIT_CARD_GENERATION_REQUESTED` event, and waits for publisher confirms.
+
+The admit-card worker declares and binds both queues, registers the urgent consumer first, and uses channel prefetch of 1. This gives urgent work the next available consumer slot before bulk work when both queues have messages; it is not a strict preemptive priority mechanism and does not interrupt a bulk job already in progress.
+
+On startup, the worker republishes cards in PENDING or GENERATING state using their stored priority. Before generating a PDF it conditionally claims an eligible card. Already GENERATED or INVALIDATED cards are acknowledged without generation. Completion updates only a card still in GENERATING state, preventing an older in-flight job from marking a subsequently invalidated card as generated.
+
+Processing errors are currently negatively acknowledged with requeue enabled. A bounded retry and dead-letter policy is not implemented, so repeated poison-message failures remain a production-hardening item.
+
+The code path is present in the merged implementation. A dedicated runtime test proving urgent-vs-bulk ordering under simultaneous queue load remains pending.
+
+## 7. Current Scope and Limitations
 
 - RabbitMQ is used for asynchronous event communication.
 - Application, admit-card, and notification worker processes are available.
@@ -86,7 +105,7 @@ The current worker rejects failed messages without requeueing. A complete retry 
 - This implementation is a prototype and does not claim production-grade delivery guarantees.
 - Not all assessment scenarios are implemented.
 
-## 7. Running Workers
+## 8. Running Workers
 
 Run commands from the `backend` directory, each in its own terminal.
 
