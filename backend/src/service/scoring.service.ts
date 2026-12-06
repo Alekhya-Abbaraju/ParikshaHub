@@ -229,6 +229,50 @@ export async function rescoreExam(
   });
 }
 
+export async function publishResultRevision(examId: string, revisionId: string) {
+  return prisma.$transaction(async (tx) => {
+    const revision = await tx.resultRevision.findUnique({
+      where: { id: revisionId },
+      include: {
+        results: { select: { answerSheetId: true } },
+        exam: { include: { answerSheets: { select: { id: true } } } },
+      },
+    });
+
+    if (!revision || revision.examId !== examId) {
+      throw new Error("Result revision not found for this exam");
+    }
+
+    if (revision.publishedAt) {
+      return { revision, alreadyPublished: true };
+    }
+
+    const latest = await tx.resultRevision.findFirst({
+      where: { examId },
+      orderBy: { version: "desc" },
+      select: { id: true },
+    });
+    if (latest?.id !== revisionId) {
+      throw new Error("Only the latest result revision can be published");
+    }
+
+    const expectedSheetIds = new Set(revision.exam.answerSheets.map((sheet) => sheet.id));
+    const scoredSheetIds = new Set(revision.results.map((result) => result.answerSheetId));
+    if (expectedSheetIds.size === 0 || scoredSheetIds.size !== expectedSheetIds.size ||
+        [...expectedSheetIds].some((id) => !scoredSheetIds.has(id))) {
+      throw new Error(
+        `Cannot publish: ${scoredSheetIds.size} of ${expectedSheetIds.size} answer sheets have been scored in this revision`
+      );
+    }
+
+    const published = await tx.resultRevision.update({
+      where: { id: revisionId },
+      data: { publishedAt: new Date() },
+    });
+    return { revision: published, alreadyPublished: false, sheetsPublished: scoredSheetIds.size };
+  });
+}
+
 export async function getCandidateResultHistory(applicationId: string) {
   const sheet = await prisma.answerSheet.findUnique({
     where: { applicationId },
